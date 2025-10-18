@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📍 Location Tracker with Export</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .info-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+
+        .info-value {
+            font-size: 1rem;
+            word-break: break-word;
+        }
+
+        .locations-table {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+        }
+
+        .locations-table th,
+        .locations-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .locations-table th {
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+        }
+
+        .locations-table tr:hover {
+            background: #f5f5f5;
+        }
+
+        .delete-btn {
+            background: #eb3349;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .delete-btn:hover {
+            background: #d62839;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .count-badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .card {
+                padding: 20px;
+            }
+
+            .locations-table {
+                font-size: 0.85rem;
+            }
+
+            .locations-table th,
+            .locations-table td {
+                padding: 8px;
+            }
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .loader.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📍 Location Tracker</h1>
+            <p>Track, save, and export your location history</p>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-bottom: 20px; color: #667eea;">Current Location</h2>
+            
+            <div class="button-group">
+                <button class="btn" id="getLocationBtn">📍 Get Current Location</button>
+                <button class="btn btn-success" id="saveLocationBtn" disabled>💾 Save Location</button>
+            </div>
+
+            <div class="loader" id="loader">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px;">Getting location...</p>
+            </div>
+
+            <div id="currentLocationInfo" style="display: none;">
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">Latitude</div>
+                        <div class="info-value" id="latitude">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Longitude</div>
+                        <div class="info-value" id="longitude">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Accuracy</div>
+                        <div class="info-value" id="accuracy">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Address</div>
+                        <div class="info-value" id="address">Getting address...</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Timestamp</div>
+                        <div class="info-value" id="timestamp">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="statusMessage"></div>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-bottom: 20px; color: #667eea;">Saved Locations</h2>
+            <div class="count-badge">Total: <span id="locationCount">0</span></div>
+            
+            <div class="button-group">
+                <button class="btn btn-secondary" id="exportExcelBtn" disabled>📊 Export to Excel</button>
+                <button class="btn btn-danger" id="clearAllBtn" disabled>🗑️ Clear All</button>
+            </div>
+
+            <div id="locationsTableContainer" style="overflow-x: auto;">
+                <table class="locations-table" id="locationsTable" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Latitude</th>
+                            <th>Longitude</th>
+                            <th>Address</th>
+                            <th>Date & Time</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="emptyMessage" style="text-align: center; padding: 40px; color: #999;">
+                No saved locations yet. Get and save your first location!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentLocation = null;
+        let savedLocations = [];
+
+        // Load saved locations from memory
+        function loadSavedLocations() {
+            // In a real app, this could load from a database
+            updateLocationsList();
+        }
+
+        // Get current location
+        document.getElementById('getLocationBtn').addEventListener('click', function() {
+            if (!navigator.geolocation) {
+                showStatus('Geolocation is not supported by your browser', 'error');
+                return;
+            }
+
+            document.getElementById('loader').classList.add('active');
+            document.getElementById('currentLocationInfo').style.display = 'none';
+            
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    document.getElementById('loader').classList.remove('active');
+                    
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    const accuracy = position.coords.accuracy;
+                    const timestamp = new Date().toLocaleString();
+
+                    currentLocation = {
+                        latitude: lat,
+                        longitude: lon,
+                        accuracy: accuracy,
+                        timestamp: timestamp,
+                        address: 'Loading...'
+                    };
+
+                    // Display current location
+                    document.getElementById('latitude').textContent = lat.toFixed(6);
+                    document.getElementById('longitude').textContent = lon.toFixed(6);
+                    document.getElementById('accuracy').textContent = accuracy.toFixed(2) + ' meters';
+                    document.getElementById('timestamp').textContent = timestamp;
+                    document.getElementById('currentLocationInfo').style.display = 'block';
+                    document.getElementById('saveLocationBtn').disabled = false;
+
+                    // Get address using reverse geocoding
+                    getAddress(lat, lon);
+
+                    showStatus('Location retrieved successfully!', 'success');
+                },
+                function(error) {
+                    document.getElementById('loader').classList.remove('active');
+                    showStatus('Error: ' + error.message, 'error');
+                }
+            );
+        });
+
+        // Get address from coordinates
+        async function getAddress(lat, lon) {
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+                const data = await response.json();
+                const address = data.display_name || 'Address not available';
+                
+                currentLocation.address = address;
+                document.getElementById('address').textContent = address;
+            } catch (error) {
+                currentLocation.address = 'Unable to fetch address';
+                document.getElementById('address').textContent = 'Unable to fetch address';
+            }
+        }
+
+        // Save current location
+        document.getElementById('saveLocationBtn').addEventListener('click', function() {
+            if (currentLocation) {
+                savedLocations.push({...currentLocation});
+                updateLocationsList();
+                showStatus('Location saved successfully!', 'success');
+                document.getElementById('saveLocationBtn').disabled = true;
+            }
+        });
+
+        // Update locations list
+        function updateLocationsList() {
+            const tableBody = document.getElementById('tableBody');
+            const locationCount = document.getElementById('locationCount');
+            const table = document.getElementById('locationsTable');
+            const emptyMessage = document.getElementById('emptyMessage');
+            const exportBtn = document.getElementById('exportExcelBtn');
+            const clearBtn = document.getElementById('clearAllBtn');
+
+            locationCount.textContent = savedLocations.length;
+
+            if (savedLocations.length === 0) {
+                table.style.display = 'none';
+                emptyMessage.style.display = 'block';
+                exportBtn.disabled = true;
+                clearBtn.disabled = true;
+                return;
+            }
+
+            table.style.display = 'table';
+            emptyMessage.style.display = 'none';
+            exportBtn.disabled = false;
+            clearBtn.disabled = false;
+
+            tableBody.innerHTML = '';
+            
+            savedLocations.forEach((loc, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${loc.latitude.toFixed(6)}</td>
+                    <td>${loc.longitude.toFixed(6)}</td>
+                    <td>${loc.address}</td>
+                    <td>${loc.timestamp}</td>
+                    <td><button class="delete-btn" onclick="deleteLocation(${index})">Delete</button></td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Delete a location
+        window.deleteLocation = function(index) {
+            if (confirm('Are you sure you want to delete this location?')) {
+                savedLocations.splice(index, 1);
+                updateLocationsList();
+                showStatus('Location deleted', 'info');
+            }
+        };
+
+        // Clear all locations
+        document.getElementById('clearAllBtn').addEventListener('click', function() {
+            if (confirm('Are you sure you want to delete all saved locations?')) {
+                savedLocations = [];
+                updateLocationsList();
+                showStatus('All locations cleared', 'info');
+            }
+        });
+
+        // Export to Excel
+        document.getElementById('exportExcelBtn').addEventListener('click', function() {
+            if (savedLocations.length === 0) {
+                showStatus('No locations to export', 'error');
+                return;
+            }
+
+            // Prepare data for Excel
+            const excelData = savedLocations.map((loc, index) => ({
+                'S.No': index + 1,
+                'Latitude': loc.latitude,
+                'Longitude': loc.longitude,
+                'Coordinates': `${loc.latitude}, ${loc.longitude}`,
+                'Address': loc.address,
+                'Date & Time': loc.timestamp,
+                'Accuracy (meters)': loc.accuracy.toFixed(2)
+            }));
+
+            // Create workbook and worksheet
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet(excelData);
+
+            // Set column widths
+            ws['!cols'] = [
+                { wch: 8 },  // S.No
+                { wch: 12 }, // Latitude
+                { wch: 12 }, // Longitude
+                { wch: 25 }, // Coordinates
+                { wch: 50 }, // Address
+                { wch: 20 }, // Date & Time
+                { wch: 18 }  // Accuracy
+            ];
+
+            // Add worksheet to workbook
+            XLSX.utils.book_append_sheet(wb, ws, 'Locations');
+
+            // Generate filename with timestamp
+            const filename = `Location_History_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+            // Save file
+            XLSX.writeFile(wb, filename);
+
+            showStatus('Excel file downloaded successfully!', 'success');
+        });
+
+        // Show status message
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.className = 'status ' + type;
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // Load saved locations on page load
+        loadSavedLocations();
+    </script>
+</body>
+</html>
